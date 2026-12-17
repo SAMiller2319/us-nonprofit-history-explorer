@@ -1,0 +1,23 @@
+{
+ "built": "2026-12-17",
+ "rows": {
+  "summary_filings": 505407,
+  "summary_efile": 177111,
+  "summary_organizations": 159104,
+  "summary_revocations": 36351,
+  "org_history": 20489406,
+  "organizations": 4000362,
+  "org_year": 18585799,
+  "filings_990": 14274453,
+  "filings_990pf": 2396112,
+  "efile_returns": 5160925,
+  "leadership_by_year": 5538350,
+  "postcards_990n": 1543378,
+  "revocations": 1246164,
+  "schedule_n_filings": 30929,
+  "schedule_n_asset_transfers": 53884,
+  "grants_schedule_i": 2879444,
+  "grants_990pf": 4828109,
+  "merger_pairs": 15494
+ }
+}

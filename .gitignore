@@ -1,0 +1,5 @@
+# The organization-level Parquet tables are too large for GitHub (100 MB per-file limit). Host them separately.
+data/parquet/
+raw/
+__pycache__/
+.DS_Store

@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>U.S. Nonprofit History Explorer</title>
+<meta name="description" content="Free, public explorer of IRS and NCCS records for four million U.S. tax-exempt organizations, linked by EIN and summarized by state, mission area, size and year.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a public-records reading room. One narrow header, four working views, dense tables, charts only where they carry a time series. */
+:root {
+  --page: #f4f6f8; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #7b7a75;
+  --line: #e1e0d9; --axis: #c3c2b7; --accent: #1c5cab; --accent-wash: #e6effb; --header: #10233f; --header-ink: #f2f5f9;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --good: #0ca30c; --critical: #d03b3b; --good-ink: #006300; --critical-ink: #a32222;
+  --font: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --line: #2c2c2a; --axis: #383835; --accent: #86b6ef; --accent-wash: #16263b; --header: #0c1a30; --header-ink: #f0efec;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --good-ink: #0ca30c; --critical-ink: #e66767; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --line: #2c2c2a; --axis: #383835; --accent: #86b6ef; --accent-wash: #16263b; --header: #0c1a30; --header-ink: #f0efec;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --good-ink: #0ca30c; --critical-ink: #e66767; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--font); }
+a { color: var(--accent); }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+header.top { background: var(--header); color: var(--header-ink); padding: 22px 0 0; }
+header.top h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+header.top p { margin: 6px 0 0; max-width: 70ch; color: #c5d0df; font-size: 14.5px; }
+nav.tabs { display: flex; gap: 4px; margin-top: 18px; flex-wrap: wrap; }
+nav.tabs a { color: #c5d0df; text-decoration: none; padding: 9px 14px; border-radius: 6px 6px 0 0; font-weight: 600; font-size: 14.5px; }
+nav.tabs a:hover { color: #fff; }
+nav.tabs a[hidden] { display: none; }
+nav.tabs a[aria-current="page"] { background: var(--page); color: var(--ink); }
+main { padding: 22px 0 60px; }
+section.view { display: none; } section.view.on { display: block; }
+h2 { font-size: 20px; margin: 0 0 4px; text-wrap: balance; } h3 { font-size: 15.5px; margin: 0 0 2px; }
+.lede { color: var(--ink-2); margin: 0 0 16px; max-width: 75ch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: end; margin-bottom: 14px; }
+.filters label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.filters input[type=search] { width: min(340px, 78vw); }
+input[type=search], select, textarea { background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 7px 9px; max-width: 100%; }
+select { max-width: 230px; }
+.btn { background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 7px 12px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+:root[data-theme="dark"] .btn.primary { color: #0b0b0b; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0b0b0b; } }
+.btn.primary:hover { color: #fff; filter: brightness(1.1); }
+.btn.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; font-weight: 500; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.tile b { display: block; font-size: 24px; font-weight: 700; line-height: 1.15; }
+.tile span { color: var(--ink-2); font-size: 12.5px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--ink-2); font-weight: 600; white-space: nowrap; background: var(--surface); position: sticky; top: 0; }
+th.sortable { cursor: pointer; } th.sortable:hover { color: var(--accent); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--accent-wash); }
+.mono { font-family: var(--mono); font-size: 0.93em; }
+.pill { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--axis); border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ink-2); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.pill.s0 { color: var(--good-ink); border-color: var(--good); } .pill.s0 i { background: var(--good); }
+.pill.s1 { color: var(--critical-ink); border-color: var(--critical); } .pill.s1 i { background: var(--critical); border-radius: 1px; }
+.pager { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding-top: 10px; flex-wrap: wrap; color: var(--ink-2); font-size: 13px; }
+.note { color: var(--ink-2); font-size: 12.5px; margin: 6px 0 0; max-width: 85ch; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 24px; margin: 12px 0 0; }
+.facts div { font-size: 13.5px; } .facts dt { font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; } .facts dd { margin: 0; overflow-wrap: anywhere; }
+.orghead h2 { font-size: 24px; } .orghead .sub { color: var(--ink-2); margin: 2px 0 8px; } .orghead .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14px, 1fr); gap: 2px; margin: 10px 0 4px; }
+.strip div { height: 26px; border-radius: 3px; background: var(--line); position: relative; }
+.strip div.f0 { background: var(--s1); } .strip div.f1 { background: var(--s2); } .strip div.f2 { background: var(--s3); } .strip div.f3 { background: var(--s4); } .strip div.f4 { background: var(--muted); }
+.strip div.ev::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 5px; height: 5px; margin-left: -2.5px; background: var(--critical); border-radius: 1px; }
+.strip div.rul::before { content: ""; position: absolute; left: 50%; top: -7px; width: 5px; height: 5px; margin-left: -2.5px; background: var(--ink); border-radius: 50%; }
+.stripyears { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink-2); margin: 6px 0; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; } .legend i.ln { height: 2px; border-radius: 0; width: 16px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { font-family: var(--font); font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart text.lab { fill: var(--ink-2); font-size: 11.5px; }
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 14px rgba(0,0,0,.14); max-width: 300px; display: none; }
+#tip .t { color: var(--ink-2); font-size: 11.5px; margin-bottom: 2px; } #tip .r { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+#tip .r b { font-variant-numeric: tabular-nums; } #tip .r span { color: var(--ink-2); display: inline-flex; align-items: center; gap: 5px; } #tip .r i { width: 12px; height: 2px; display: inline-block; }
+.hbar { display: grid; grid-template-columns: minmax(110px, 38%) 1fr auto; gap: 3px 10px; align-items: center; font-size: 12.5px; }
+.hbar button { all: unset; display: contents; cursor: pointer; }
+.hbar .l { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hbar .b { height: 14px; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.hbar .v { font-variant-numeric: tabular-nums; text-align: right; } .hbar button:hover .l, .hbar button:focus-visible .l { color: var(--accent); text-decoration: underline; } .hbar button:hover .b { filter: brightness(1.15); }
+details { margin-top: 8px; } summary { cursor: pointer; color: var(--accent); font-size: 13px; font-weight: 600; }
+.sqlgrid { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; } @media (max-width: 860px) { .sqlgrid { grid-template-columns: 1fr; } }
+textarea#sql { width: 100%; min-height: 150px; font-family: var(--mono); font-size: 13px; line-height: 1.45; resize: vertical; }
+.schema { max-height: 520px; overflow: auto; font-size: 12.5px; } .schema details { margin: 0 0 4px; } .schema code { font-family: var(--mono); display: block; padding: 1px 0 1px 12px; color: var(--ink-2); cursor: pointer; } .schema code:hover { color: var(--accent); }
+.msg { padding: 10px 12px; border-radius: 6px; background: var(--accent-wash); font-size: 13.5px; } .msg.err { background: transparent; border: 1px solid var(--critical); color: var(--critical-ink); }
+.prose { max-width: 78ch; } .prose li { margin-bottom: 6px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+footer { color: var(--muted); font-size: 12.5px; padding: 0 0 40px; }
+@media (max-width: 520px) { header.top h1 { font-size: 20px; } .wrap { padding: 0 16px; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>U.S. Nonprofit History Explorer</h1>
+  <p>Four million tax-exempt organizations in IRS and NCCS public records, linked by EIN and summarized by state, mission area, size and year. See how the sector has changed since 1987, compare states, or query the summary tables yourself.</p>
+  <nav class="tabs" aria-label="Views">
+    <a href="#trends" data-tab="trends">Sector trends</a>
+    <a href="#states" data-tab="states">Compare states</a>
+    <a href="#query" data-tab="query">Ask your own question</a>
+    <a href="#data" data-tab="data" id="nav-data" hidden>Explore the full data</a>
+    <a href="#about" data-tab="about">About the data</a>
+  </nav>
+</div></header>
+<main><div class="wrap">
+  <div id="loading" class="msg">Loading the national figures…</div>
+
+  <section class="view" id="v-trends">
+    <h2 id="t-title">The U.S. nonprofit sector over time</h2>
+    <p class="lede">Pick a state, mission area, type or size. Every number and chart below follows the same filters. Click a bar to filter by it.</p>
+    <div class="filters">
+      <label>State<select id="t-state"></select></label>
+      <label>Mission area<select id="t-mission"></select></label>
+      <label>Tax-exempt type<select id="t-group"></select></label>
+      <label>Revenue that year<select id="t-size"></select></label>
+      <button class="btn" id="t-reset" type="button">Clear filters</button>
+    </div>
+    <div class="tiles" id="t-tiles"></div>
+    <p class="note" id="t-sizenote" style="margin:-8px 0 14px;display:none">The size filter applies to figures built from annual returns. Counts of organizations on record, recognitions and revocations are not tied to a year's revenue, so they ignore it.</p>
+    <div class="stack">
+      <div class="card"><h3>Organizations with a return on record, by fiscal year and form</h3><div id="c-filers"></div>
+        <p class="note">Fiscal years ending 1989 to 2023. Before 2012 the source files do not separate Form 990 from 990-EZ. Dips in 1997 and 1999, and in private foundations for 1993 and 2016 to 2018, are gaps in the source files. Form 990-N postcards are left out because the IRS publishes only each organization's latest one.</p></div>
+      <div class="grid2">
+        <div class="card"><h3>Total revenue and expenses reported</h3><div id="c-money"></div><p class="note">Sum of all returns on record each fiscal year, in dollars as reported (not adjusted for inflation). The drop in 1999 is a gap in the source files.</p></div>
+        <div class="card"><h3>New IRS recognitions and automatic revocations</h3><div id="c-births"></div><p class="note">Recognitions are counted by ruling year for every organization that ever appeared on the IRS list. Revocations began in 2010, when the three-year non-filing rule first took effect.</p></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h3>Employees reported</h3><div id="c-people"></div><p class="note">Total employees on e-filed Form 990 returns (W-2 count, part-time included), fiscal years 2013 to 2022. E-filing was optional for most organizations for much of this period, so part of any rise is more organizations e-filing, not more staff. Volunteer totals are in the summary tables but are not charted: a few very large self-reported figures swing the national sum from year to year.</p></div>
+        <div class="card"><h3>Where the money went</h3><div id="c-func"></div><p class="note">Program, management and fundraising expenses as reported on e-filed full Form 990 returns, fiscal years 2013 to 2022. The same e-filing caveat applies.</p></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h3>Leadership pay as a share of spending</h3><div id="c-lead"></div><p class="note">Reportable pay from the organization to listed officers, directors, trustees and key employees, divided by total expenses of the same returns. E-filed returns, fiscal years 2013 to 2022. No individual is identified anywhere in this database.</p></div>
+        <div class="card"><h3>Organizations ever on record, by mission area</h3><div id="c-mission"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-states">
+    <h2>Compare states</h2>
+    <p class="lede">Rank states and territories on one measure. Click a state to open its trends.</p>
+    <div class="filters">
+      <label>Measure<select id="s-metric"></select></label>
+      <label>Mission area<select id="s-mission"></select></label>
+      <label>Tax-exempt type<select id="s-group"></select></label>
+    </div>
+    <div class="card"><h3 id="s-title"></h3><div id="c-states"></div>
+      <p class="note">States are assigned from each organization's most recent IRS mailing address. These are counts and totals, not per-resident rates; population figures are not part of the source data.</p>
+      <details><summary>Show all measures as a table</summary><div id="s-table"></div></details></div>
+  </section>
+
+  <section class="view" id="v-query">
+    <h2>Ask your own question</h2>
+    <p class="lede">Run SQL against the national summary tables, here in your browser. Nothing is sent to a server. Start from an example, then change it. <span id="q-hf">The organization-level tables are too large for a browser and are offered as downloads instead.</span></p>
+    <div id="db-load" class="card"><div class="row"><button class="btn primary" id="db-btn" type="button">Load the summary tables</button><span id="db-status" class="note" style="margin:0"></span></div></div>
+    <div id="db-ui" style="display:none">
+      <div class="sqlgrid">
+        <div class="stack">
+          <div class="card">
+            <div class="filters" style="margin-bottom:8px"><label>Example questions<select id="examples" style="max-width:min(560px,80vw)"></select></label></div>
+            <label for="sql" style="font-size:12px;font-weight:600;color:var(--ink-2)">SQL</label>
+            <textarea id="sql" spellcheck="false"></textarea>
+            <div class="row" style="margin-top:8px"><button class="btn primary" id="run" type="button">Run query</button><span class="note" style="margin:0">Ctrl or ⌘ + Enter also runs it.</span></div>
+          </div>
+          <div class="card" id="sql-out"><div class="note" style="margin:0">Results appear here.</div></div>
+        </div>
+        <div class="card"><h3>Tables and columns</h3><p class="note" style="margin:2px 0 8px">Click a name to insert it.</p><div class="schema" id="schema"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-data"><div id="fulldata"></div></section>
+
+  <section class="view" id="v-about"><div id="about"></div></section>
+</div></main>
+<footer><div class="wrap" id="foot"></div></footer>
+<div id="tip" role="status"></div>
+
+<script src="vendor/sql-wasm.js"></script>
+<script>
+"use strict";
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) { const v = attrs[k]; if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (k === "html") e.innerHTML = v; else e.setAttribute(k, v); }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+const NS = "http://www.w3.org/2000/svg";
+function s(tag, attrs, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+const nf = new Intl.NumberFormat("en-US");
+const num = v => v == null ? "" : nf.format(v);
+const usd = v => v == null ? "" : (v < 0 ? "-$" : "$") + nf.format(Math.abs(Math.round(v)));
+function compact(v, money) { if (v == null) return ""; const a = Math.abs(v); let t;
+  if (a >= 1e12) t = (a / 1e12).toFixed(a >= 1e13 ? 0 : 1) + "T"; else if (a >= 1e9) t = (a / 1e9).toFixed(a >= 1e10 ? 0 : 1) + "B"; else if (a >= 1e6) t = (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + "M"; else if (a >= 1e3) t = (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + "K"; else t = String(Math.round(a));
+  return (v < 0 ? "-" : "") + (money ? "$" : "") + t.replace(/\.0(?=[KMBT])/, ""); }
+const einFmt = e => e.slice(0, 2) + "-" + e.slice(2);
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function csv(rows) { return rows.map(r => r.map(v => { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(",")).join("\n"); }
+function download(name, text, type) { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: type || "text/csv" })), download: name }); document.body.append(a); a.click(); a.remove(); }
+async function copy(text, btn) { const old = btn.textContent; try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; } catch (e) { btn.textContent = "Copy was blocked by the browser"; } setTimeout(() => btn.textContent = old, 1800); }
+function fillSelect(sel, opts, allLabel) { sel.replaceChildren(h("option", { value: "" }, allLabel), ...opts.map(o => h("option", { value: o[0] }, o[1]))); }
+function table(cols, rows, opts) { // cols: [{k:label, num:true, f:fn}] rows: arrays
+  opts = opts || {};
+  const tb = h("tbody");
+  for (const r of rows) tb.append(h("tr", null, cols.map((c, i) => { const v = c.f ? c.f(r[i], r) : r[i]; return h("td", { class: c.num ? "num" : (c.mono ? "mono" : null) }, v == null ? "" : v); })));
+  return h("div", { class: "scroll", style: opts.max ? "max-height:" + opts.max + "px;overflow:auto" : null }, h("table", null, h("thead", null, h("tr", null, cols.map(c => h("th", { class: c.num ? "num" : null }, c.k)))), tb));
+}
+
+/* ---------- tooltip ---------- */
+const tip = $("tip");
+function showTip(ev, title, rows) {
+  tip.replaceChildren(h("div", { class: "t" }, title), ...rows.map(r => h("div", { class: "r" }, h("span", null, r[2] ? h("i", { style: "background:" + r[2] }) : null, r[0]), h("b", null, r[1]))));
+  tip.style.display = "block";
+  const w = tip.offsetWidth, hh = tip.offsetHeight; let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14; if (y + hh > innerHeight - 8) y = ev.clientY - hh - 14;
+  tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+/* ---------- charts (SVG, one y-axis each) ---------- */
+function niceStep(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+function scale(lo, hi) { const step = niceStep((hi - Math.min(lo, 0)) / 4) || 1; return { step, ymin: lo < 0 ? -step * Math.ceil(-lo / step) : 0, ymax: Math.max(step, step * Math.ceil(hi / step)) }; }
+function frame(el, o) { // returns {svg, x(), y(), W, H, m}
+  const W = Math.max(300, Math.round(el.clientWidth) || 560), H = o.h || 240, m = { l: 48, r: o.r || 16, t: 12, b: 26 };
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.label || "chart" });
+  const y = v => m.t + (H - m.t - m.b) * (1 - (v - o.ymin) / (o.ymax - o.ymin));
+  for (let v = o.ymin; v <= o.ymax + o.step / 2; v += o.step) { const yy = y(v), i = Math.abs(v) < o.step / 2 ? 0 : 1;
+    svg.append(s("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: i === 0 ? cssv("--axis") : cssv("--line"), "stroke-width": 1 }));
+    svg.append(s("text", { x: m.l - 6, y: yy + 4, "text-anchor": "end" }, o.pct ? (Math.round(v * 100) / 100) + "%" : compact(v, o.money))); }
+  return { svg, y, W, H, m };
+}
+function legend(series, line) { return h("div", { class: "legend" }, series.map(sr => h("span", null, h("i", { class: line ? "ln" : null, style: "background:" + sr.color }), sr.name))); }
+function asTable(xLabel, xs, series, money, pct) {
+  return h("details", null, h("summary", null, "Show as table"), table([{ k: xLabel }, ...series.map(sr => ({ k: sr.name, num: true, f: v => v == null ? "" : pct ? v.toFixed(1) + "%" : money ? usd(v) : num(v) }))], xs.map((x, i) => [x, ...series.map(sr => sr.vals[i])]), { max: 300 }));
+}
+function lineChart(el, o) { // o: {xs:[years], series:[{name,color,vals:[...]}], money}
+  el.replaceChildren(); el.classList.add("chart");
+  const all = o.series.flatMap(sr => sr.vals).filter(v => v != null);
+  if (!all.length) { el.append(h("p", { class: "note" }, "No figures on record for this selection.")); return; }
+  const sc = scale(Math.min(...all, 0), Math.max(...all, 0));
+  const f = frame(el, { ymin: sc.ymin, ymax: sc.ymax, step: sc.step, money: o.money, pct: o.pct, label: o.label, r: 16 }), { svg, y, W, H, m } = f;
+  const x0 = o.xs[0], x1 = o.xs[o.xs.length - 1], x = v => m.l + (W - m.l - m.r) * (x1 === x0 ? 0.5 : (v - x0) / (x1 - x0));
+  const step = Math.max(1, Math.ceil(o.xs.length / Math.floor(W / 62)));
+  o.xs.forEach((v, i) => { if ((x1 - v) % step === 0) svg.append(s("text", { x: x(v), y: H - 8, "text-anchor": "middle" }, v)); });
+  for (const sr of o.series) { let d = "", pen = false;
+    sr.vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(o.xs[i]).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
+    svg.append(s("path", { d, fill: "none", stroke: sr.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    sr.vals.forEach((v, i) => { if (v != null && (sr.vals[i - 1] == null && sr.vals[i + 1] == null)) svg.append(s("circle", { cx: x(o.xs[i]), cy: y(v), r: 3, fill: sr.color })); }); }
+  const cross = s("line", { y1: m.t, y2: H - m.b, stroke: cssv("--axis"), "stroke-width": 1, visibility: "hidden" }); svg.append(cross);
+  const dots = o.series.map(sr => { const c = s("circle", { r: 4, fill: sr.color, stroke: cssv("--surface"), "stroke-width": 2, visibility: "hidden" }); svg.append(c); return c; });
+  const hit = s("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }); svg.append(hit);
+  hit.addEventListener("pointermove", ev => { const bb = svg.getBoundingClientRect(), px = (ev.clientX - bb.left) / bb.width * W;
+    let bi = 0, bd = 1e9; o.xs.forEach((v, i) => { const d = Math.abs(x(v) - px); if (d < bd) { bd = d; bi = i; } });
+    cross.setAttribute("x1", x(o.xs[bi])); cross.setAttribute("x2", x(o.xs[bi])); cross.setAttribute("visibility", "visible");
+    o.series.forEach((sr, k) => { const v = sr.vals[bi]; if (v == null) dots[k].setAttribute("visibility", "hidden"); else { dots[k].setAttribute("cx", x(o.xs[bi])); dots[k].setAttribute("cy", y(v)); dots[k].setAttribute("visibility", "visible"); } });
+    showTip(ev, (o.xLabel || "Fiscal year") + " " + o.xs[bi], o.series.map(sr => [sr.name, sr.vals[bi] == null ? "no figure" : (o.pct ? sr.vals[bi].toFixed(1) + "%" : o.money ? usd(sr.vals[bi]) : num(sr.vals[bi])), sr.color])); });
+  hit.addEventListener("pointerleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); });
+  if (o.series.length > 1) el.append(legend(o.series, true));
+  el.append(svg, asTable(o.xLabel || "Fiscal year", o.xs, o.series, o.money, o.pct));
+}
+function stackChart(el, o) { // o: {xs, series:[{name,color,vals}], money}
+  el.replaceChildren(); el.classList.add("chart");
+  const tot = o.xs.map((_, i) => o.series.reduce((a, sr) => a + (sr.vals[i] || 0), 0));
+  if (!Math.max(...tot, 0)) { el.append(h("p", { class: "note" }, "No returns on record for this selection.")); return; }
+  const sc = scale(0, Math.max(...tot));
+  const f = frame(el, { ymin: 0, ymax: sc.ymax, step: sc.step, money: o.money, label: o.label }), { svg, y, W, H, m } = f;
+  const bw = Math.min(72, (W - m.l - m.r) / o.xs.length), pad = Math.min(3, bw * 0.15), step = Math.max(1, Math.ceil(o.xs.length / Math.floor(W / 62)));
+  o.xs.forEach((xv, i) => { const gx = m.l + i * bw; let acc = 0; const g = s("g", {});
+    o.series.forEach((sr, k) => { const v = sr.vals[i] || 0; if (!v) return; const y1 = y(acc + v), y0 = y(acc); acc += v;
+      const top = k === o.series.length - 1 || o.series.slice(k + 1).every(z => !(z.vals[i] > 0));
+      g.append(s("rect", { x: gx + pad, y: y1, width: bw - pad * 2, height: Math.max(0.5, y0 - y1 - (acc > v ? 1.5 : 0)), fill: sr.color, rx: top ? Math.min(3, (bw - pad * 2) / 2, (y0 - y1) / 2) : 0 })); });
+    const hit = s("rect", { x: gx, y: m.t, width: bw, height: H - m.t - m.b, fill: "transparent", tabindex: 0 });
+    const show = ev => { g.setAttribute("opacity", ".8"); showTip(ev.clientX ? ev : { clientX: svg.getBoundingClientRect().left + gx / W * svg.getBoundingClientRect().width, clientY: svg.getBoundingClientRect().top + 30 }, (o.xLabel || "Fiscal year") + " " + xv, [...o.series.map(sr => [sr.name, (o.money ? usd : num)(sr.vals[i] || 0), sr.color]), ["Total", (o.money ? usd : num)(tot[i])]]); };
+    const hide = () => { g.setAttribute("opacity", "1"); hideTip(); };
+    hit.addEventListener("pointermove", show); hit.addEventListener("pointerleave", hide); hit.addEventListener("focus", show); hit.addEventListener("blur", hide);
+    svg.append(g, hit);
+    if ((o.xs[o.xs.length - 1] - xv) % step === 0) svg.append(s("text", { x: gx + bw / 2, y: H - 8, "text-anchor": "middle" }, xv)); });
+  el.append(legend(o.series), svg, asTable(o.xLabel || "Fiscal year", o.xs, o.series, o.money));
+}
+function hbars(el, items, onClick) { // items: [{label, value, key}]
+  el.replaceChildren(); const mx = Math.max(...items.map(i => i.value), 1);
+  const g = h("div", { class: "hbar" });
+  for (const it of items) g.append(h("button", { type: "button", title: "Filter by " + it.label, onclick: () => onClick(it.key) }, h("span", { class: "l" }, it.label), h("span", null, h("span", { class: "b", style: "display:block;width:" + (100 * it.value / mx).toFixed(1) + "%" })), h("span", { class: "v" }, num(it.value))));
+  el.append(g);
+}
+
+
+/* ---------- data ---------- */
+let META, US, STATES, QUESTIONS = []; const cache = {};
+const STATE_NAMES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", PR: "Puerto Rico", VI: "U.S. Virgin Islands", GU: "Guam", AS: "American Samoa", MP: "Northern Mariana Islands", AA: "Armed Forces Americas", AE: "Armed Forces Europe", AP: "Armed Forces Pacific", MH: "Marshall Islands", FM: "Micronesia", PW: "Palau", Unknown: "No address on record" };
+const stName = c => STATE_NAMES[c] || c;
+async function getJSON(p) { const r = await fetch(p); if (!r.ok) throw new Error("Could not load " + p + " (" + r.status + ")"); return r.json(); }
+function stateData(code) { if (!code) return Promise.resolve(US); if (!cache[code]) cache[code] = getJSON("site-data/state/" + code + ".json"); return cache[code]; }
+
+/* ---------- Trends view ---------- */
+const tr = { state: "", mission: "", group: "", size: "" };
+let drawSeq = 0;
+async function drawTrends() {
+  const seq = ++drawSeq; let d;
+  try { d = await stateData(tr.state); } catch (e) { $("c-filers").replaceChildren(h("div", { class: "msg err" }, e.message)); return; }
+  if (seq !== drawSeq) return;
+  const M = tr.mission === "" ? -1 : +tr.mission, G = tr.group === "" ? -1 : +tr.group, S = tr.size === "" ? -1 : +tr.size;
+  const ok = (t, i, useSize) => (M < 0 || t.m[i] === M) && (G < 0 || t.g[i] === G) && (!useSize || S < 0 || t.s[i] === S);
+  $("t-title").textContent = (tr.state ? stName(tr.state) + "'s" : "The U.S.") + " nonprofit sector over time";
+  $("t-sizenote").style.display = S < 0 ? "none" : "block";
+  // organizations on record, recognitions, revocations
+  let n = 0, cur = 0, rev = 0; const rul = new Map(), rv = new Map(), byM = new Map();
+  for (let i = 0; i < d.o.n.length; i++) { if (!(G < 0 || d.o.g[i] === G)) continue; byM.set(d.o.m[i], (byM.get(d.o.m[i]) || 0) + d.o.n[i]); if (!(M < 0 || d.o.m[i] === M)) continue;
+    n += d.o.n[i]; cur += d.o.cur[i]; if (d.o.y[i] != null) rul.set(d.o.y[i], (rul.get(d.o.y[i]) || 0) + d.o.n[i]); }
+  for (let i = 0; i < d.r.n.length; i++) { if (!ok(d.r, i)) continue; rev += d.r.n[i]; rv.set(d.r.y[i], (rv.get(d.r.y[i]) || 0) + d.r.n[i]); }
+  // returns
+  const A = 1989, B = 2023, xs = []; for (let v = A; v <= B; v++) xs.push(v);
+  const cnt = [0, 1, 2, 3].map(() => xs.map(() => 0)), trev = xs.map(() => 0), texp = xs.map(() => 0); let f22 = 0;
+  for (let i = 0; i < d.f.n.length; i++) { const yv = d.f.y[i]; if (yv < A || yv > B || !ok(d.f, i, true)) continue;
+    cnt[d.f.f[i]][yv - A] += d.f.n[i]; trev[yv - A] += d.f.rev[i] || 0; texp[yv - A] += d.f.exp[i] || 0; if (yv === 2022) f22 += d.f.n[i]; }
+  $("t-tiles").replaceChildren(...[[num(n), "organizations ever on record"], [num(cur), "on the current IRS list"], [num(f22), "filed a 990, 990-EZ or 990-PF for fiscal year 2022" + (S < 0 ? "" : " in this size band")], [num(rev), "automatic revocations"]].map(t => h("div", { class: "tile" }, h("b", null, t[0]), h("span", null, t[1]))));
+  stackChart($("c-filers"), { xs, label: "Organizations with a return on record by fiscal year", series: [{ name: "Form 990", color: cssv("--s1"), vals: cnt[0] }, { name: "Form 990-EZ", color: cssv("--s2"), vals: cnt[1] }, { name: "990 or 990-EZ (not specified before 2012)", color: cssv("--s3"), vals: cnt[2] }, { name: "Form 990-PF", color: cssv("--s4"), vals: cnt[3] }] });
+  lineChart($("c-money"), { xs, money: true, label: "Total revenue and expenses by fiscal year", series: [{ name: "Total revenue", color: cssv("--s1"), vals: trev }, { name: "Total expenses", color: cssv("--s2"), vals: texp }] });
+  const bx = []; for (let v = 1970; v <= 2025; v++) bx.push(v);
+  lineChart($("c-births"), { xs: bx, xLabel: "Year", label: "New IRS recognitions and automatic revocations by year", series: [{ name: "New IRS recognitions", color: cssv("--s1"), vals: bx.map(v => rul.get(v) || 0) }, { name: "Automatic revocations", color: cssv("--s2"), vals: bx.map(v => v < 2010 ? null : (rv.get(v) || 0)) }] });
+  // e-filed returns
+  const EA = 2013, EB = 2022, ex = []; for (let v = EA; v <= EB; v++) ex.push(v);
+  const z = () => ex.map(() => 0), emp = z(), vol = z(), prog = z(), mgmt = z(), fund = z(), lpay = z(), lexp = z();
+  for (let i = 0; i < d.e.n.length; i++) { const yv = d.e.y[i]; if (yv < EA || yv > EB || !ok(d.e, i, true)) continue; const k = yv - EA;
+    lpay[k] += d.e.lpay[i] || 0; lexp[k] += d.e.lexp[i] || 0;
+    if (d.e.f[i] === 0) { emp[k] += d.e.emp[i] || 0; vol[k] += d.e.vol[i] || 0; prog[k] += d.e.prog[i] || 0; mgmt[k] += d.e.mgmt[i] || 0; fund[k] += d.e.fund[i] || 0; } }
+  lineChart($("c-people"), { xs: ex, label: "Employees reported on e-filed returns", series: [{ name: "Employees", color: cssv("--s1"), vals: emp }] });
+  stackChart($("c-func"), { xs: ex, money: true, label: "Functional expenses by fiscal year", series: [{ name: "Program services", color: cssv("--s1"), vals: prog }, { name: "Management and general", color: cssv("--s2"), vals: mgmt }, { name: "Fundraising", color: cssv("--s3"), vals: fund }] });
+  lineChart($("c-lead"), { xs: ex, pct: true, label: "Leadership pay as a share of total expenses", series: [{ name: "Leadership pay as a share of total expenses", color: cssv("--s1"), vals: lexp.map((v, k) => v > 0 ? Math.round(1000 * lpay[k] / v) / 10 : null) }] });
+  hbars($("c-mission"), [...byM].sort((a, b) => b[1] - a[1]).slice(0, 14).map(e => ({ label: META.missions[e[0]], value: e[1], key: e[0] })), k => { tr.mission = String(k); $("t-mission").value = tr.mission; drawTrends(); });
+}
+
+/* ---------- Compare states view ---------- */
+const sc = { metric: "n", mission: "", group: "" };
+const METRICS = [["n", "Organizations ever on record"], ["cur", "Organizations on the current IRS list"], ["f22", "Organizations that filed a return for fiscal year 2022"], ["rev22", "Total revenue reported for fiscal year 2022"]];
+function drawStates() {
+  const M = sc.mission === "" ? -1 : +sc.mission, G = sc.group === "" ? -1 : +sc.group, t = STATES;
+  const agg = META.states.map(() => ({ n: 0, cur: 0, f22: 0, rev22: 0 }));
+  for (let i = 0; i < t.n.length; i++) { if ((M >= 0 && t.m[i] !== M) || (G >= 0 && t.g[i] !== G)) continue; const a = agg[t.st[i]]; a.n += t.n[i]; a.cur += t.cur[i]; a.f22 += t.f22[i]; a.rev22 += t.rev22[i] || 0; }
+  const rows = META.states.map((c, i) => Object.assign({ code: c }, agg[i])).filter(r => r.n > 0).sort((a, b) => b[sc.metric] - a[sc.metric]);
+  $("s-title").textContent = METRICS.find(m => m[0] === sc.metric)[1] + ", by state";
+  const money = sc.metric === "rev22", host = $("c-states"); host.replaceChildren();
+  const mx = Math.max(...rows.map(r => r[sc.metric]), 1), g = h("div", { class: "hbar" });
+  for (const r of rows) g.append(h("button", { type: "button", title: "Open trends for " + stName(r.code), onclick: () => { tr.state = r.code; $("t-state").value = r.code; tr.mission = sc.mission; $("t-mission").value = sc.mission; tr.group = sc.group; $("t-group").value = sc.group; location.hash = "trends"; drawTrends(); scrollTo(0, 0); } },
+    h("span", { class: "l" }, stName(r.code)), h("span", null, h("span", { class: "b", style: "display:block;width:" + (100 * r[sc.metric] / mx).toFixed(1) + "%" })), h("span", { class: "v" }, money ? compact(r[sc.metric], true) : num(r[sc.metric]))));
+  host.append(g);
+  $("s-table").replaceChildren(table([{ k: "State" }, { k: "Ever on record", num: 1, f: num }, { k: "On current IRS list", num: 1, f: num }, { k: "Filed for FY 2022", num: 1, f: num }, { k: "Revenue reported, FY 2022", num: 1, f: usd }], rows.map(r => [stName(r.code), r.n, r.cur, r.f22, r.rev22]), { max: 420 }));
+}
+
+/* ---------- Query view ---------- */
+let DB = null;
+const EXAMPLES = [
+  ["Which states had the most organizations filing for fiscal year 2022?", "SELECT state, sum(organizations) AS organizations, sum(total_revenue) AS total_revenue\nFROM summary_filings\nWHERE fiscal_year = 2022\nGROUP BY state\nORDER BY organizations DESC;"],
+  ["How has the number of filers changed in each size band?", "SELECT fiscal_year, size_band, sum(organizations) AS organizations\nFROM summary_filings\nWHERE fiscal_year BETWEEN 1989 AND 2023\nGROUP BY fiscal_year, size_band\nORDER BY fiscal_year, size_band;"],
+  ["Of the organizations recognized each year, how many are still on the IRS list?", "SELECT ruling_year,\n       sum(organizations) AS recognized,\n       sum(on_current_irs_list) AS still_on_irs_list,\n       round(100.0 * sum(on_current_irs_list) / sum(organizations), 1) AS pct_still_listed\nFROM summary_organizations\nWHERE ruling_year BETWEEN 1980 AND 2025\nGROUP BY ruling_year\nORDER BY ruling_year;"],
+  ["How many exemptions were revoked each year, and how many came back?", "SELECT revocation_year, sum(revocations) AS revoked, sum(later_reinstated) AS later_reinstated\nFROM summary_revocations\nGROUP BY revocation_year\nORDER BY revocation_year;"],
+  ["Which mission areas have the most small organizations in one state? (Texas, FY 2022, under $250,000)", "SELECT mission_area, sum(organizations) AS small_organizations, sum(total_revenue) AS their_total_revenue\nFROM summary_filings\nWHERE state = 'TX' AND fiscal_year = 2022\n  AND size_band IN ('Under $50,000', '$50,000 to $249,999')\nGROUP BY mission_area\nORDER BY small_organizations DESC;"],
+  ["What share of spending goes to programs, by size? (Form 990, FY 2022)", "SELECT size_band, sum(returns) AS returns,\n       round(100.0 * sum(exp_program) / sum(exp_program + exp_management_general + exp_fundraising), 1) AS program_pct,\n       round(100.0 * sum(exp_management_general) / sum(exp_program + exp_management_general + exp_fundraising), 1) AS management_pct,\n       round(100.0 * sum(exp_fundraising) / sum(exp_program + exp_management_general + exp_fundraising), 1) AS fundraising_pct\nFROM summary_efile\nWHERE fiscal_year = 2022 AND form = '990'\nGROUP BY size_band\nORDER BY sum(exp_program);"],
+  ["How does leadership pay compare with total spending, by size? (FY 2022)", "SELECT size_band, sum(returns_with_leadership) AS returns,\n       round(100.0 * sum(leadership_pay_total) / sum(expenses_of_returns_with_leadership), 2) AS leadership_pay_pct_of_expenses\nFROM summary_efile\nWHERE fiscal_year = 2022\nGROUP BY size_band\nORDER BY sum(expenses_of_returns_with_leadership);"],
+  ["How many employees and board members did e-filing organizations report each year?", "SELECT fiscal_year, sum(returns) AS returns, sum(employees) AS employees,\n       round(1.0 * sum(board_voting_members) / sum(returns), 1) AS avg_voting_board_members\nFROM summary_efile\nWHERE form = '990'\nGROUP BY fiscal_year\nORDER BY fiscal_year;"],
+  ["What tables are in the full database, and which are loaded here?", "SELECT table_name, rows, one_row_is, in_this_file FROM tables;"],
+];
+async function loadDb() {
+  const st = $("db-status"), btn = $("db-btn"); btn.disabled = true;
+  try {
+    const parts = []; let i = 0;
+    for (const p of META.db_parts) { st.textContent = "Downloading part " + (++i) + " of " + META.db_parts.length + "…"; const r = await fetch(p); if (!r.ok) throw new Error("Part of the file could not be loaded (" + r.status + ")."); parts.push(new Uint8Array(await r.arrayBuffer())); }
+    let buf = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)), off = 0; for (const p of parts) { buf.set(p, off); off += p.length; }
+    if (buf[0] === 0x1f && buf[1] === 0x8b) { st.textContent = "Unpacking…"; buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }
+    st.textContent = "Opening…";
+    const SQL = await initSqlJs({ locateFile: f => "vendor/" + f }); DB = new SQL.Database(buf);
+    $("db-load").style.display = "none"; $("db-ui").style.display = "block"; runSql();
+  } catch (e) { st.textContent = ""; btn.disabled = false; $("db-load").append(h("div", { class: "msg err", style: "margin-top:10px" }, "Could not load the summary tables. " + e.message + " The same tables are available as CSV files under About the data.")); }
+}
+function runSql() {
+  const out = $("sql-out"), q = $("sql").value.trim(); if (!DB || !q) return;
+  if (!/^\s*(select|with|pragma|explain)\b/i.test(q)) { out.replaceChildren(h("div", { class: "msg err" }, "Only read queries are supported here. Start with SELECT or WITH.")); return; }
+  try { const t0 = performance.now(), res = DB.exec(q), ms = Math.round(performance.now() - t0);
+    if (!res.length) { out.replaceChildren(h("div", { class: "msg" }, "The query ran and returned no rows.")); return; }
+    const r = res[res.length - 1], show = r.values.slice(0, 500), all = () => csv([r.columns, ...r.values]);
+    out.replaceChildren(h("div", { class: "row", style: "justify-content:space-between;margin-bottom:8px" }, h("b", null, num(r.values.length) + (r.values.length === 1 ? " row" : " rows") + " in " + ms + " ms" + (r.values.length > 500 ? " (first 500 shown)" : "")),
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => download("query-result.csv", all()) }, "Download CSV"), h("button", { class: "btn", type: "button", onclick: e => copy(all(), e.target) }, "Copy as CSV"))),
+      table(r.columns.map((c, i) => ({ k: c, num: show.every(v => v[i] == null || typeof v[i] === "number") && !/year/i.test(c), f: v => typeof v === "number" && !/year/i.test(c) ? nf.format(v) : v })), show, { max: 520 }));
+  } catch (e) { out.replaceChildren(h("div", { class: "msg err" }, "SQL error: " + e.message)); }
+}
+
+/* ---------- Full data view (shown once the Hugging Face dataset is published) ---------- */
+const HF = () => META.hf_dataset ? "https://huggingface.co/datasets/" + META.hf_dataset : "";
+const ext = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
+function drawFullData() {
+  const base = HF(); if (!base) return;
+  const oh = META.tables.find(t => t.table_name === "org_history"), D = META.dictionary.org_history;
+  const groups = [["Who the organization is", 0, 12], ["That year's return and finances", 12, 26], ["E-filed detail: people, board, spending, mission", 26, 37], ["Leadership totals (no names)", 37, 45], ["That year's events: postcards, revocations, dissolutions, mergers", 45, 55], ["Grants made and received", 55, 61]];
+  const pick = h("select", { id: "dl-state", "aria-label": "State" }, META.states.filter(c => c !== "Unknown").sort((x, y) => stName(x).localeCompare(stName(y))).map(c => h("option", { value: c }, stName(c))));
+  const dl = h("a", { class: "btn primary", href: "#", style: "text-decoration:none" }, "Download");
+  const setDl = () => { dl.href = base + "/resolve/main/by_state/" + pick.value + ".zip"; dl.textContent = "Download " + stName(pick.value) + " (zip)"; };
+  pick.addEventListener("change", setDl); pick.value = "AR"; setDl();
+  $("fulldata").replaceChildren(h("div", { class: "stack" },
+    h("div", { class: "prose" }, h("h2", null, "Explore the full data"),
+      h("p", { class: "lede", style: "margin:0" }, "Every organization's year-by-year history, with all the sources on this site combined by EIN in one table: " + num(oh.rows) + " rows, one per organization per year. Profile, finances, staff and board, spending, leadership totals, revocations, dissolutions, mergers and grants sit side by side. No individual people are named.")),
+    h("div", { class: "tiles", style: "grid-template-columns:repeat(auto-fit,minmax(240px,1fr))" },
+      h("div", { class: "tile" }, h("h3", null, "Browse it"), h("p", { class: "note" }, "Sort, filter and search the combined table in your browser. Nothing to install."), ext(base + "/viewer/org_history/train", "Open the data viewer")),
+      h("div", { class: "tile" }, h("h3", null, "Ask a question"), h("p", { class: "note" }, "Open the SQL Console from the data viewer and start from a ready-made question: one organization's history, a state's filers by year, crowding of small same-mission organizations, mergers, grants."), ext(base + "/blob/main/example_questions.md", "See the example questions")),
+      h("div", { class: "tile" }, h("h3", null, "Take a state into a spreadsheet"), h("p", { class: "note" }, "Each state's combined history as CSV files that open in Excel or Google Sheets. Large states are split by year range."), h("div", { class: "row" }, pick, dl))),
+    QUESTIONS.length ? h("div", { class: "card" }, h("h3", null, "Start with a question"),
+      h("p", { class: "note", style: "margin:2px 0 8px" }, "Each link opens the Hugging Face SQL Console with the question already written and runs it on the full data. Change the state, mission area or years in the query to ask your own version. In the console, a blank (not reported) number is displayed as 0."),
+      h("ol", { style: "margin:0;padding-left:20px;display:grid;gap:6px" }, QUESTIONS.map(q => h("li", null, q.url ? ext(q.url, q.title) : q.title)))) : null,
+    h("div", { class: "card" }, h("h3", null, "Preview"), h("p", { class: "note", style: "margin:2px 0 8px" }, "The first rows of the combined table. Use the full viewer to filter and sort."),
+      h("iframe", { src: base + "/embed/viewer", title: "Data viewer preview", loading: "lazy", style: "width:100%;height:520px;border:1px solid var(--line);border-radius:6px;background:var(--surface)" })),
+    h("div", { class: "card" }, h("h3", null, "What each row holds"), groups.map(g => h("details", null, h("summary", null, g[0] + " (" + (g[2] - g[1]) + " columns)"), table([{ k: "Column", mono: 1 }, { k: "Meaning" }], D.slice(g[1], g[2]))))),
+    h("p", { class: "note" }, "Analysts can download every table as Parquet from the ", ext(base + "/tree/main", "dataset's files"), " and join them on ein. The cautions under About the data apply to the full data too.")));
+}
+
+/* ---------- About view ---------- */
+function drawAbout() {
+  const D = META.dictionary, full = META.tables.filter(t => !META.summary_tables.includes(t.table_name)), sums = META.tables.filter(t => META.summary_tables.includes(t.table_name));
+  const hf = HF(), base = META.downloads_base, totalMb = Math.round(full.reduce((a, t) => a + (t.mb || 0), 0));
+  $("about").replaceChildren(h("div", { class: "stack" },
+    h("div", { class: "prose" }, h("h2", null, "About the data"),
+      h("p", null, "This explorer brings the main public IRS records about tax-exempt organizations into one place and links them by Employer Identification Number (EIN), so the history of the sector can be read across files that are normally published separately. It covers every state and territory."),
+      h("p", null, "The page shows summaries, not individual organizations. The organization-level tables behind it are public records and are offered as downloads for people who want to do their own analysis. Names of individual officers, directors and employees are not included anywhere."),
+      h("p", null, "Every figure is copied or added up from a public source file. Nothing is estimated or filled in. Built " + META.built + ".")),
+    h("div", { class: "card" }, h("h3", null, "Read this before you quote a number"), h("ul", { class: "prose", style: "margin:8px 0 0;padding-left:20px" },
+      h("li", null, "Dollar amounts are as reported on each return and are not adjusted for inflation."),
+      h("li", null, "Counts of returns are not counts of active organizations. The smallest organizations file a 990-N postcard with no financial data, the IRS publishes only each organization's most recent postcard, and churches and some other organizations are not required to file at all. Postcards are left out of the year-by-year figures."),
+      h("li", null, "Fiscal years 1987, 1988 and 2024 are incomplete. The source files also have gaps in 1997 and 1999 (Forms 990 and 990-EZ) and in 1993 and 2016 to 2018 (Form 990-PF). Do not read those dips as real declines."),
+      h("li", null, "A fiscal year here is the calendar year in which the organization's fiscal year ended."),
+      h("li", null, "State, mission area and tax-exempt type come from each organization's most recent IRS record and are applied to all of its years. An organization that moved is counted in its latest state for its whole history."),
+      h("li", null, "About 300,000 organizations appear only in returns, the revocation list or the 990-N file and not in the IRS master file. They have no mission category and are shown as Not classified."),
+      h("li", null, "Mission categories (NTEE codes) are assigned by the IRS and NCCS and are missing or generic for many organizations, especially older records."),
+      h("li", null, "Staff, volunteers, boards, spending by function and leadership pay come from electronically filed returns, tax years 2012 on. E-filing was optional for most organizations for much of that period, so growth in those totals partly reflects more organizations e-filing. Charts stop at fiscal year 2022 because later Part I data in this build is incomplete."),
+      h("li", null, "Group-ruling subordinates (local units covered by a parent's exemption) have their own EIN and are counted as separate organizations."),
+      h("li", null, "Private foundation grants cover only large foundations and identify recipients by name, not EIN. The merger pairs table is a research finding built from Schedule N, not an IRS file."))),
+    h("div", { class: "card" }, h("h3", null, "Sources"), table([{ k: "Source" }, { k: "Publisher" }, { k: "Coverage" }, { k: "Notes" }],
+      META.sources.map(x => [x.url ? h("a", { href: x.url, target: "_blank", rel: "noopener" }, x.name) : x.name, x.publisher, x.coverage, x.notes]))),
+    h("div", { class: "card" }, h("h3", null, "Summary tables (what this page uses)"), h("p", { class: "note", style: "margin:2px 0 8px" }, "Counts and sums by state, mission area, type, size and year. Each downloads as a compressed CSV."),
+      table([{ k: "Table" }, { k: "Rows", num: 1, f: num }, { k: "One row is" }, { k: "What it holds" }, { k: "File" }], sums.map(t => [h("span", { class: "mono" }, t.table_name), t.rows, t.one_row_is, t.description, h("a", { href: "data/summary/" + t.table_name + ".csv.gz" }, "CSV")]))),
+    h("div", { class: "card" }, h("h3", null, "Organization-level tables (full database)"), h("p", { class: "note", style: "margin:2px 0 8px" }, "All tables join on ein. They are Parquet files, about " + num(totalMb) + " MB in total, and open in R, Python, DuckDB and most data tools. " + (hf ? "They are published on Hugging Face, where you can also browse and query them without downloading; see Explore the full data." : base ? "" : "They are too large to serve from this page and are not posted online yet; see the project README for how to get them.")),
+      table([{ k: "Table" }, { k: "Rows", num: 1, f: num }, { k: "Size", num: 1, f: v => v + " MB" }, { k: "One row is" }, { k: "What it holds" }].concat(hf || base ? [{ k: "File" }] : []), full.map(t => [h("span", { class: "mono" }, t.table_name), t.rows, t.mb, t.one_row_is, t.description].concat(hf ? [t.table_name === "org_history" ? ext(hf + "/tree/main/org_history", "Parquet (10 files)") : h("a", { href: hf + "/resolve/main/tables/" + t.table_name + ".parquet" }, "Parquet")] : base ? [h("a", { href: base.replace(/\/$/, "") + "/" + t.table_name + ".parquet" }, "Parquet")] : [])))),
+    h("div", { class: "card" }, h("h3", null, "Data dictionary"), META.tables.map(t => h("details", null, h("summary", null, t.table_name + " (" + D[t.table_name].length + " columns)"), table([{ k: "Column", mono: 1 }, { k: "Meaning" }], D[t.table_name])))),
+    h("div", { class: "prose" }, h("h3", null, "How to cite"), h("p", null, "Miller, Sarah. U.S. Nonprofit History Explorer. Built " + META.built + " from IRS and Urban Institute NCCS public data. Please also credit the original publishers listed under Sources."))));
+  $("foot").textContent = "Built " + META.built + " from public IRS and NCCS data. This site is not affiliated with the IRS or the Urban Institute.";
+}
+
+/* ---------- routing and start ---------- */
+let statesDrawn = false;
+function route() {
+  const hsh = location.hash.replace(/^#/, ""), tab = ["trends", "states", "query", "about"].concat(META.hf_dataset ? ["data"] : []).includes(hsh) ? hsh : "trends";
+  document.querySelectorAll("section.view").forEach(v => v.classList.toggle("on", v.id === "v-" + tab));
+  document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  hideTip();
+  if (tab === "trends") drawTrends();
+  if (tab === "states") drawStates();
+}
+async function start() {
+  try { [META, US, STATES] = await Promise.all([getJSON("site-data/meta.json"), getJSON("site-data/us.json"), getJSON("site-data/states.json")]); }
+  catch (e) { $("loading").className = "msg err"; $("loading").textContent = e.message + ". If you opened this file directly from your computer, start a local web server first (see the README)."; return; }
+  $("loading").remove();
+  const main = META.states.filter(c => STATE_NAMES[c] && !["Unknown", "AA", "AE", "AP", "MH", "FM", "PW", "GU", "AS", "MP", "VI", "PR"].includes(c)).sort((a, b) => stName(a).localeCompare(stName(b)));
+  const rest = META.states.filter(c => !main.includes(c));
+  fillSelect($("t-state"), [...main, ...rest].map(c => [c, stName(c)]), "All states and territories");
+  for (const p of ["t", "s"]) { fillSelect($(p + "-mission"), META.missions.map((c, i) => [i, c]), "All mission areas"); fillSelect($(p + "-group"), META.groups.map((c, i) => [i, c === "501(c)(3)" ? "501(c)(3) charities and foundations" : c]), "All types"); }
+  fillSelect($("t-size"), META.sizes.map((c, i) => [i, c]), "Any size");
+  $("s-metric").replaceChildren(...METRICS.map(m => h("option", { value: m[0] }, m[1])));
+  for (const k of ["state", "mission", "group", "size"]) $("t-" + k).addEventListener("change", e => { tr[k] = e.target.value; drawTrends(); });
+  $("t-reset").addEventListener("click", () => { for (const k of ["state", "mission", "group", "size"]) { tr[k] = ""; $("t-" + k).value = ""; } drawTrends(); });
+  for (const k of ["metric", "mission", "group"]) $("s-" + k).addEventListener("change", e => { sc[k] = e.target.value; drawStates(); });
+  $("db-btn").textContent = "Load the summary tables (about " + Math.round(META.db_gz_mb) + " MB download)"; $("db-btn").addEventListener("click", loadDb);
+  $("examples").replaceChildren(...EXAMPLES.map((e, i) => h("option", { value: i }, e[0]))); $("sql").value = EXAMPLES[0][1];
+  $("examples").addEventListener("change", e => { $("sql").value = EXAMPLES[+e.target.value][1]; runSql(); });
+  $("run").addEventListener("click", runSql); $("sql").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runSql(); } });
+  const ins = txt => { const a = $("sql"); a.setRangeText(txt, a.selectionStart, a.selectionEnd, "end"); a.focus(); };
+  $("schema").replaceChildren(...META.tables.filter(t => META.summary_tables.includes(t.table_name)).map(tb => h("details", { open: "" }, h("summary", { title: tb.description }, tb.table_name), META.dictionary[tb.table_name].map(c => h("code", { title: c[1], onclick: () => ins(c[0]) }, c[0])))));
+  if (META.hf_dataset) { try { QUESTIONS = await getJSON("site-data/questions.json"); } catch (e) { QUESTIONS = []; }
+    $("nav-data").hidden = false; $("q-hf").replaceChildren("To query the full organization-level data, use the SQL Console on ", ext(HF(), "the published dataset"), "."); drawFullData(); }
+  drawAbout(); addEventListener("hashchange", route); route();
+}
+start();
+</script>
+</body>
+</html>

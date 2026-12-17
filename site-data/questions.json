@@ -1,0 +1,52 @@
+[
+ {
+  "title": "One organization's full history (Heifer Project International, EIN 35-1019477)",
+  "sql": "SELECT fiscal_year, form, total_revenue, total_expenses, total_assets, employees,\n       leadership_listed, revocations, grants_received_cash\nFROM org_history\nWHERE ein = '351019477'\nORDER BY fiscal_year;",
+  "url": "https://huggingface.co/datasets/SAMiller2319/PublicDataProject/viewer/org_history/train?views%5B%5D=org_history&sql=SELECT+fiscal_year%2C+form%2C+total_revenue%2C+total_expenses%2C+total_assets%2C+employees%2C%0A+++++++leadership_listed%2C+revocations%2C+grants_received_cash%0AFROM+org_history%0AWHERE+ein+%3D+%27351019477%27%0AORDER+BY+fiscal_year%3B"
+ },
+ {
+  "title": "Find organizations by name in one state",
+  "sql": "SELECT ein, any_value(name) AS name, any_value(city) AS city,\n       min(fiscal_year) AS first_year, max(fiscal_year) AS last_year,\n       max(total_revenue) AS largest_revenue_on_record\nFROM org_history\nWHERE state = 'AR' AND name ILIKE '%food bank%'\nGROUP BY ein\nORDER BY largest_revenue_on_record DESC NULLS LAST;",
+  "url": "https://huggingface.co/datasets/SAMiller2319/PublicDataProject/viewer/org_history/train?views%5B%5D=org_history&sql=SELECT+ein%2C+any_value%28name%29+AS+name%2C+any_value%28city%29+AS+city%2C%0A+++++++min%28fiscal_year%29+AS+first_year%2C+max%28fiscal_year%29+AS+last_year%2C%0A+++++++max%28total_revenue%29+AS+largest_revenue_on_record%0AFROM+org_history%0AWHERE+state+%3D+%27AR%27+AND+name+ILIKE+%27%25food+bank%25%27%0AGROUP+BY+ein%0AORDER+BY+largest_revenue_on_record+DESC+NULLS+LAST%3B"
+ },
+ {
+  "title": "How many organizations filed a return each year, in one state and mission area",
+  "sql": "SELECT fiscal_year, count(*) AS organizations_with_a_return, sum(total_revenue) AS total_revenue\nFROM org_history\nWHERE state = 'TN' AND mission_area = 'Human Services' AND has_return = 1\n  AND fiscal_year BETWEEN 1990 AND 2023\nGROUP BY fiscal_year\nORDER BY fiscal_year;",
+  "url": "https://huggingface.co/datasets/SAMiller2319/PublicDataProject/viewer/org_history/train?views%5B%5D=org_history&sql=SELECT+fiscal_year%2C+count%28%2A%29+AS+organizations_with_a_return%2C+sum%28total_revenue%29+AS+total_revenue%0AFROM+org_history%0AWHERE+state+%3D+%27TN%27+AND+mission_area+%3D+%27Human+Services%27+AND+has_return+%3D+1%0A++AND+fiscal_year+BETWEEN+1990+AND+2023%0AGROUP+BY+fiscal_year%0AORDER+BY+fiscal_year%3B"
+ },
+ {
+  "title": "Where are small organizations with the same mission most concentrated? (counties, fiscal year 2022)",
+  "sql": "SELECT state, county, mission_area, count(*) AS small_organizations\nFROM org_history\nWHERE fiscal_year = 2022 AND has_return = 1\n  AND size_band IN ('Under $50,000', '$50,000 to $249,999')\n  AND mission_area <> 'Not classified' AND county IS NOT NULL\nGROUP BY state, county, mission_area\nORDER BY small_organizations DESC\nLIMIT 50;",
+  "url": "https://huggingface.co/datasets/SAMiller2319/PublicDataProject/viewer/org_history/train?views%5B%5D=org_history&sql=SELECT+state%2C+county%2C+mission_area%2C+count%28%2A%29+AS+small_organizations%0AFROM+org_history%0AWHERE+fiscal_year+%3D+2022+AND+has_return+%3D+1%0A++AND+size_band+IN+%28%27Under+%2450%2C000%27%2C+%27%2450%2C000+to+%24249%2C999%27%29%0A++AND+mission_area+%3C%3E+%27Not+classified%27+AND+county+IS+NOT+NULL%0AGROUP+BY+state%2C+county%2C+mission_area%0AORDER+BY+small_organizations+DESC%0ALIMIT+50%3B"
+ },
+ {
+  "title": "Dissolutions where most assets went to one successor, by year",
+  "sql": "SELECT fiscal_year, count(*) AS dissolutions, sum(schedule_n_assets_distributed) AS assets_distributed\nFROM org_history\nWHERE merged_into_ein IS NOT NULL\nGROUP BY fiscal_year\nORDER BY fiscal_year;",
+  "url": "https://huggingface.co/datasets/SAMiller2319/PublicDataProject/viewer/org_history/train?views%5B%5D=org_history&sql=SELECT+fiscal_year%2C+count%28%2A%29+AS+dissolutions%2C+sum%28schedule_n_assets_distributed%29+AS+assets_distributed%0AFROM+org_history%0AWHERE+merged_into_ein+IS+NOT+NULL%0AGROUP+BY+fiscal_year%0AORDER+BY+fiscal_year%3B"
+ },
+ {
+  "title": "Organizations that absorbed the most dissolving organizations",
+  "sql": "SELECT ein, any_value(name) AS name, any_value(state) AS state,\n       sum(organizations_absorbed) AS organizations_absorbed,\n       sum(assets_received_from_dissolved) AS assets_received\nFROM org_history\nWHERE organizations_absorbed > 0\nGROUP BY ein\nORDER BY organizations_absorbed DESC\nLIMIT 25;",
+  "url": "https://huggingface.co/datasets/SAMiller2319/PublicDataProject/viewer/org_history/train?views%5B%5D=org_history&sql=SELECT+ein%2C+any_value%28name%29+AS+name%2C+any_value%28state%29+AS+state%2C%0A+++++++sum%28organizations_absorbed%29+AS+organizations_absorbed%2C%0A+++++++sum%28assets_received_from_dissolved%29+AS+assets_received%0AFROM+org_history%0AWHERE+organizations_absorbed+%3E+0%0AGROUP+BY+ein%0AORDER+BY+organizations_absorbed+DESC%0ALIMIT+25%3B"
+ },
+ {
+  "title": "Lost exemption, then came back: reinstatements by state",
+  "sql": "SELECT state, sum(revocations) AS revocations, sum(reinstatements) AS reinstatements,\n       round(100.0 * sum(reinstatements) / sum(revocations), 1) AS pct_reinstated\nFROM org_history\nGROUP BY state\nHAVING sum(revocations) >= 1000\nORDER BY pct_reinstated DESC;",
+  "url": "https://huggingface.co/datasets/SAMiller2319/PublicDataProject/viewer/org_history/train?views%5B%5D=org_history&sql=SELECT+state%2C+sum%28revocations%29+AS+revocations%2C+sum%28reinstatements%29+AS+reinstatements%2C%0A+++++++round%28100.0+%2A+sum%28reinstatements%29+%2F+sum%28revocations%29%2C+1%29+AS+pct_reinstated%0AFROM+org_history%0AGROUP+BY+state%0AHAVING+sum%28revocations%29+%3E%3D+1000%0AORDER+BY+pct_reinstated+DESC%3B"
+ },
+ {
+  "title": "Leadership pay as a share of spending, by size (fiscal year 2022)",
+  "sql": "SELECT size_band, count(*) AS organizations,\n       round(100.0 * sum(leadership_pay_total) / sum(total_expenses), 2) AS leadership_pay_pct_of_expenses\nFROM org_history\nWHERE fiscal_year = 2022 AND leadership_listed IS NOT NULL AND total_expenses > 0\nGROUP BY size_band\nORDER BY sum(total_expenses);",
+  "url": "https://huggingface.co/datasets/SAMiller2319/PublicDataProject/viewer/org_history/train?views%5B%5D=org_history&sql=SELECT+size_band%2C+count%28%2A%29+AS+organizations%2C%0A+++++++round%28100.0+%2A+sum%28leadership_pay_total%29+%2F+sum%28total_expenses%29%2C+2%29+AS+leadership_pay_pct_of_expenses%0AFROM+org_history%0AWHERE+fiscal_year+%3D+2022+AND+leadership_listed+IS+NOT+NULL+AND+total_expenses+%3E+0%0AGROUP+BY+size_band%0AORDER+BY+sum%28total_expenses%29%3B"
+ },
+ {
+  "title": "Which organizations received grants from the most different nonprofit funders? (2020 to 2022)",
+  "sql": "SELECT ein, any_value(name) AS name, any_value(state) AS state,\n       sum(grants_received_cash) AS cash_received, max(grants_received_funders) AS most_funders_in_a_year\nFROM org_history\nWHERE grants_received_count > 0\nGROUP BY ein\nORDER BY most_funders_in_a_year DESC\nLIMIT 25;",
+  "url": "https://huggingface.co/datasets/SAMiller2319/PublicDataProject/viewer/org_history/train?views%5B%5D=org_history&sql=SELECT+ein%2C+any_value%28name%29+AS+name%2C+any_value%28state%29+AS+state%2C%0A+++++++sum%28grants_received_cash%29+AS+cash_received%2C+max%28grants_received_funders%29+AS+most_funders_in_a_year%0AFROM+org_history%0AWHERE+grants_received_count+%3E+0%0AGROUP+BY+ein%0AORDER+BY+most_funders_in_a_year+DESC%0ALIMIT+25%3B"
+ },
+ {
+  "title": "When did organizations in one mission area last file a return? (Arkansas animal organizations)",
+  "sql": "SELECT last_year, count(*) AS organizations\nFROM (SELECT ein, max(fiscal_year) FILTER (WHERE has_return = 1) AS last_year\n      FROM org_history WHERE state = 'AR' AND mission_area = 'Animal-Related' GROUP BY ein)\nWHERE last_year IS NOT NULL\nGROUP BY last_year\nORDER BY last_year;",
+  "url": "https://huggingface.co/datasets/SAMiller2319/PublicDataProject/viewer/org_history/train?views%5B%5D=org_history&sql=SELECT+last_year%2C+count%28%2A%29+AS+organizations%0AFROM+%28SELECT+ein%2C+max%28fiscal_year%29+FILTER+%28WHERE+has_return+%3D+1%29+AS+last_year%0A++++++FROM+org_history+WHERE+state+%3D+%27AR%27+AND+mission_area+%3D+%27Animal-Related%27+GROUP+BY+ein%29%0AWHERE+last_year+IS+NOT+NULL%0AGROUP+BY+last_year%0AORDER+BY+last_year%3B"
+ }
+]
